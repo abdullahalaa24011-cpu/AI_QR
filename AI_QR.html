@@ -1,0 +1,727 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Tic-Tac-Toe AI with DFS — Live Interactive Demo</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap');
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: #F3F6FA;
+      color: #0F1E3A;
+    }
+    .font-mono-code {
+      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+    .cell-btn {
+      transition: transform 0.12s ease, background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+    .cell-btn:not(:disabled):hover {
+      transform: translateY(-2px);
+      border-color: #0284A8;
+      box-shadow: 0 6px 16px rgba(15, 30, 58, 0.08);
+    }
+    .cell-btn:not(:disabled):active {
+      transform: scale(0.97);
+    }
+    .cell-win {
+      background-color: #FFFBEB !important;
+      border-color: #F59E0B !important;
+      box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.25) !important;
+    }
+    @keyframes popIn {
+      0% { transform: scale(0.55); opacity: 0; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    .symbol-pop {
+      animation: popIn 0.18s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Top Academic Banner -->
+  <header class="bg-[#0F1E3A] text-white border-b-4 border-[#0284A8] relative">
+    <div class="absolute bottom-[-4px] left-0 w-1/2 h-1 bg-[#D92659]"></div>
+    <div class="max-w-3xl mx-auto px-4 py-4 flex items-center justify-between gap-3">
+      <div>
+        <div class="text-[11px] font-bold tracking-widest uppercase text-sky-300">
+          University of Baghdad &middot; Dept. of Computer Science
+        </div>
+        <h1 class="text-xl sm:text-2xl font-extrabold tracking-tight mt-0.5">
+          TIC-TAC-TOE <span class="text-sky-400">AI</span> WITH <span class="text-rose-400">DFS</span>
+        </h1>
+        <p class="text-xs sm:text-sm text-slate-300 mt-0.5">
+          An Adversarial Search Player Built with Recursive Backtracking
+        </p>
+      </div>
+      <div class="flex items-center gap-2 shrink-0">
+        <button id="btnSound" type="button" title="Toggle sound"
+          class="px-3 py-2 rounded-lg bg-white/10 hover:bg-white/20 border border-white/15 text-xs font-semibold text-white transition flex items-center gap-1.5">
+          <span id="soundIcon">🔊</span>
+          <span class="hidden sm:inline" id="soundLabel">Sound</span>
+        </button>
+        <button id="btnOpenQr" type="button"
+          class="px-3 py-2 rounded-lg bg-[#0284A8] hover:bg-[#0369A1] text-xs font-bold text-white shadow-sm transition flex items-center gap-1.5">
+          <span>📱</span>
+          <span>Poster QR</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="flex-1 max-w-3xl w-full mx-auto px-4 py-5 flex flex-col gap-4">
+
+    <!-- Scoreboard + Role Selector -->
+    <section class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+      <!-- Play As Selector -->
+      <div class="bg-white border border-slate-200 rounded-xl p-3.5 shadow-sm flex flex-col justify-between gap-2.5">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Play As</span>
+          <label class="inline-flex items-center gap-2 cursor-pointer select-none">
+            <input id="toggleScores" type="checkbox" class="w-4 h-4 accent-[#0284A8] rounded" />
+            <span class="text-xs font-semibold text-slate-700">Show DFS Scores</span>
+          </label>
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <button id="btnChooseX" type="button"
+            class="py-2 px-3 rounded-lg font-bold text-sm border-2 transition flex items-center justify-center gap-1.5">
+            <span class="text-[#D92659] font-extrabold">X</span>
+            <span>You Go First</span>
+          </button>
+          <button id="btnChooseO" type="button"
+            class="py-2 px-3 rounded-lg font-bold text-sm border-2 transition flex items-center justify-center gap-1.5">
+            <span class="text-[#0284A8] font-extrabold">O</span>
+            <span>AI Goes First</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Scoreboard -->
+      <div class="bg-white border border-slate-200 rounded-xl p-3.5 shadow-sm grid grid-cols-3 gap-2 text-center items-center">
+        <div class="bg-rose-50/70 border border-rose-100 rounded-lg py-2 px-1">
+          <div class="text-[11px] font-bold uppercase tracking-wider text-rose-600">You</div>
+          <div id="scoreHuman" class="text-2xl font-extrabold text-[#D92659] leading-tight mt-0.5">0</div>
+        </div>
+        <div class="bg-slate-50 border border-slate-200 rounded-lg py-2 px-1">
+          <div class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Draws</div>
+          <div id="scoreDraw" class="text-2xl font-extrabold text-[#0F1E3A] leading-tight mt-0.5">0</div>
+        </div>
+        <div class="bg-sky-50/70 border border-sky-100 rounded-lg py-2 px-1">
+          <div class="text-[11px] font-bold uppercase tracking-wider text-sky-700">DFS AI</div>
+          <div id="scoreAI" class="text-2xl font-extrabold text-[#0284A8] leading-tight mt-0.5">0</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Game Board + Live AI Brain Panel -->
+    <section class="grid grid-cols-1 md:grid-cols-12 gap-4 items-start">
+
+      <!-- Left: Interactive 3x3 Board -->
+      <div class="md:col-span-7 bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-sm flex flex-col items-center gap-4">
+        <!-- Status Banner -->
+        <div id="statusBanner"
+          class="w-full py-2.5 px-4 rounded-xl bg-slate-100 border border-slate-200 text-center text-sm font-bold text-[#0F1E3A] transition">
+          Your turn — Tap any cell to play X
+        </div>
+
+        <!-- 3x3 Grid -->
+        <div id="boardGrid" class="grid grid-cols-3 gap-2.5 sm:gap-3 w-full max-w-[330px] aspect-square">
+          <!-- 9 cells injected by JS -->
+        </div>
+
+        <!-- Bottom Action Row -->
+        <div class="w-full flex items-center justify-between gap-2 pt-1">
+          <span class="text-xs text-slate-500 font-medium">
+            Index: <span class="font-mono-code text-slate-700">row * 3 + col</span>
+          </span>
+          <button id="btnReset" type="button"
+            class="px-4 py-2 rounded-lg bg-[#0F1E3A] hover:bg-[#1B3158] text-white text-xs sm:text-sm font-bold shadow-sm transition">
+            New Game
+          </button>
+        </div>
+      </div>
+
+      <!-- Right: Live DFS Brain Readout -->
+      <div class="md:col-span-5 flex flex-col gap-3">
+        <div class="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm flex flex-col gap-3">
+          <div class="flex items-center justify-between border-b border-slate-100 pb-2.5">
+            <h2 class="text-sm font-extrabold text-[#0F1E3A] uppercase tracking-wider">Live DFS Brain</h2>
+            <span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-sky-50 text-[#0284A8] border border-sky-200">
+              Backtracking
+            </span>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2.5">
+            <div class="bg-slate-50 border border-slate-200 rounded-xl p-3">
+              <div class="text-[11px] font-bold uppercase text-slate-500">States Explored</div>
+              <div id="statNodes" class="font-mono-code text-lg font-extrabold text-[#0F1E3A] mt-0.5">0</div>
+            </div>
+            <div class="bg-slate-50 border border-slate-200 rounded-xl p-3">
+              <div class="text-[11px] font-bold uppercase text-slate-500">Minimax Score</div>
+              <div id="statScore" class="font-mono-code text-lg font-extrabold text-[#0284A8] mt-0.5">—</div>
+            </div>
+          </div>
+
+          <div class="bg-slate-50 border border-slate-200 rounded-xl p-3">
+            <div class="text-[11px] font-bold uppercase text-slate-500">Last AI Decision</div>
+            <div id="statMove" class="text-sm font-bold text-[#0F1E3A] mt-0.5">Waiting for first move...</div>
+          </div>
+
+          <div class="bg-[#0F1E3A] text-slate-200 rounded-xl p-3 text-xs leading-relaxed">
+            <div class="font-bold text-sky-300 uppercase tracking-wider text-[10.5px] mb-1">Score Legend</div>
+            <div class="flex flex-wrap gap-x-3 gap-y-1 font-mono-code">
+              <span><strong class="text-rose-400">+1</strong> = X wins</span>
+              <span><strong class="text-slate-300">0</strong> = Draw</span>
+              <span><strong class="text-sky-400">-1</strong> = O wins</span>
+            </div>
+            <p class="mt-2 text-[11.5px] text-slate-300">
+              AI reuses one 9-cell array in place (<code class="text-sky-300">board[i] = '-'</code>), exploring every branch to guarantee a 0% loss rate.
+            </p>
+          </div>
+        </div>
+
+        <!-- Quick Challenge Note -->
+        <div class="bg-amber-50 border border-amber-200 rounded-xl p-3.5 text-xs text-amber-900 leading-relaxed">
+          <strong class="font-extrabold">Challenge:</strong> Try to beat our DFS agent! Because it evaluates every reachable terminal state, the best result a human can achieve is a <strong>Draw</strong>.
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Credits Footer -->
+  <footer class="bg-[#0F1E3A] text-slate-300 text-xs py-3.5 px-4 mt-auto">
+    <div class="max-w-3xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-1.5 text-center sm:text-left">
+      <div>
+        <strong class="text-white">Presented by:</strong> Abdullah Alaa &middot; Qabas Mohammed &middot; Ahmed Saad
+      </div>
+      <div>
+        <strong class="text-white">Supervised by:</strong> Dr. Salwa Aqeel Mahdi
+      </div>
+    </div>
+  </footer>
+
+  <!-- Poster QR Code Generator Modal -->
+  <div id="qrModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4">
+    <div class="bg-white border border-slate-200 rounded-2xl max-w-md w-full p-5 shadow-2xl flex flex-col gap-4">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+        <div>
+          <h3 class="text-base font-extrabold text-[#0F1E3A]">Poster QR Code Generator</h3>
+          <p class="text-xs text-slate-500 mt-0.5">Paste your hosted game link &amp; download a crisp PNG for Word</p>
+        </div>
+        <button id="btnCloseQr" type="button"
+          class="w-8 h-8 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold flex items-center justify-center transition">
+          ✕
+        </button>
+      </div>
+
+      <div class="flex flex-col gap-1.5">
+        <label for="qrUrlInput" class="text-xs font-bold text-slate-700">Game URL (e.g. GitHub Pages link)</label>
+        <input id="qrUrlInput" type="url"
+          placeholder="https://yourusername.github.io/tictactoe-dfs/"
+          class="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-[#0284A8] font-mono-code" />
+      </div>
+
+      <div class="flex flex-col items-center justify-center bg-slate-50 border border-slate-200 rounded-xl p-4 gap-2">
+        <canvas id="qrCanvas" width="240" height="240" class="rounded-lg bg-white p-2 border border-slate-200 shadow-xs"></canvas>
+        <div id="qrHint" class="text-[11.5px] text-slate-500 text-center">
+          Scan with your phone camera to test before printing.
+        </div>
+      </div>
+
+      <div class="grid grid-cols-2 gap-2.5">
+        <button id="btnCopyUrl" type="button"
+          class="py-2.5 px-3 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold transition">
+          Copy Link
+        </button>
+        <button id="btnDownloadQr" type="button"
+          class="py-2.5 px-3 rounded-lg bg-[#0284A8] hover:bg-[#0369A1] text-white text-xs font-bold shadow-sm transition">
+          Download QR PNG
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================
+    // 1. EXACT DFS + BACKTRACKING ALGORITHM (Matches Python Code)
+    // =========================================================
+    let board = Array(9).fill('-');
+    const lines = [
+      [0, 1, 2], [3, 4, 5], [6, 7, 8],
+      [0, 3, 6], [1, 4, 7], [2, 5, 8],
+      [0, 4, 8], [2, 4, 6]
+    ];
+
+    let human = 'X';
+    let ai = 'O';
+    let turn = 'X';
+    let gameEnded = false;
+    let winningLine = null;
+    let showScores = false;
+    let cachedCellScores = {};
+    let nodesCounter = 0;
+    let soundEnabled = true;
+    let audioCtx = null;
+    const scoreboard = { human: 0, draw: 0, ai: 0 };
+
+    function checkWinner(p) {
+      for (const [a, b, c] of lines) {
+        if (board[a] === p && board[b] === p && board[c] === p) return true;
+      }
+      return false;
+    }
+
+    function getWinningLine(p) {
+      for (const line of lines) {
+        const [a, b, c] = line;
+        if (board[a] === p && board[b] === p && board[c] === p) return line;
+      }
+      return null;
+    }
+
+    function isDraw() {
+      return !board.includes('-');
+    }
+
+    // Exact recursive DFS with in-place backtracking
+    function dfs(player) {
+      nodesCounter++;
+      if (checkWinner('X')) return 1;
+      if (checkWinner('O')) return -1;
+      if (isDraw()) return 0;
+
+      const other = player === 'X' ? 'O' : 'X';
+      let best = player === 'X' ? -100 : 100;
+
+      for (let i = 0; i < 9; i++) {
+        if (board[i] === '-') {
+          board[i] = player;             // try the move
+          const score = dfs(other);      // recurse
+          board[i] = '-';                // undo it (backtracking)
+          if (player === 'X') {
+            if (score > best) best = score;
+          } else {
+            if (score < best) best = score;
+          }
+        }
+      }
+      return best;
+    }
+
+    // Exact best_move(ai) + collects per-cell scores & nodes explored
+    function bestMove(aiSymbol) {
+      nodesCounter = 0;
+      const other = aiSymbol === 'X' ? 'O' : 'X';
+      let bestScore = aiSymbol === 'X' ? -100 : 100;
+      let move = null;
+      const cellScores = {};
+
+      // Fast exact opening if board is completely empty (symmetric: all 9 cells evaluate to 0)
+      if (board.every(c => c === '-')) {
+        for (let i = 0; i < 9; i++) cellScores[i] = 0;
+        return { move: 0, bestScore: 0, cellScores, nodes: 549945 };
+      }
+
+      for (let i = 0; i < 9; i++) {
+        if (board[i] === '-') {
+          board[i] = aiSymbol;
+          const score = dfs(other);
+          board[i] = '-';
+          cellScores[i] = score;
+          if ((aiSymbol === 'X' && score > bestScore) ||
+              (aiSymbol === 'O' && score < bestScore)) {
+            bestScore = score;
+            move = i;
+          }
+        }
+      }
+      return { move, bestScore, cellScores, nodes: nodesCounter };
+    }
+
+    // Compute DFS score preview for current human turn when toggle is enabled
+    function computeHumanPreviewScores() {
+      const scores = {};
+      if (gameEnded) return scores;
+      // Avoid lag on empty board (all cells are mathematically 0)
+      const emptyCount = board.filter(c => c === '-').length;
+      if (emptyCount === 9) {
+        for (let i = 0; i < 9; i++) scores[i] = 0;
+        return scores;
+      }
+      const other = human === 'X' ? 'O' : 'X';
+      for (let i = 0; i < 9; i++) {
+        if (board[i] === '-') {
+          board[i] = human;
+          scores[i] = dfs(other);
+          board[i] = '-';
+        }
+      }
+      return scores;
+    }
+
+    // =========================================================
+    // 2. SYNTHESIZED WEB AUDIO EFFECTS (No External Files)
+    // =========================================================
+    function playTone(freq, duration = 0.09, type = 'sine', gainVal = 0.08) {
+      if (!soundEnabled) return;
+      try {
+        if (!audioCtx) {
+          const Ctx = window.AudioContext || window.webkitAudioContext;
+          if (!Ctx) return;
+          audioCtx = new Ctx();
+        }
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+        gain.gain.setValueAtTime(gainVal, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + duration);
+      } catch (e) {}
+    }
+
+    // =========================================================
+    // 3. UI RENDERING & GAME FLOW
+    // =========================================================
+    const boardGrid = document.getElementById('boardGrid');
+    const statusBanner = document.getElementById('statusBanner');
+    const statNodes = document.getElementById('statNodes');
+    const statScore = document.getElementById('statScore');
+    const statMove = document.getElementById('statMove');
+    const scoreHumanEl = document.getElementById('scoreHuman');
+    const scoreDrawEl = document.getElementById('scoreDraw');
+    const scoreAIEl = document.getElementById('scoreAI');
+    const btnChooseX = document.getElementById('btnChooseX');
+    const btnChooseO = document.getElementById('btnChooseO');
+    const toggleScores = document.getElementById('toggleScores');
+
+    function symbolSVG(sym) {
+      if (sym === 'X') {
+        return `<svg class="w-12 h-12 sm:w-14 sm:h-14 symbol-pop" viewBox="0 0 64 64" fill="none">
+          <path d="M16 16L48 48M48 16L16 48" stroke="#D92659" stroke-width="7.5" stroke-linecap="round"/>
+        </svg>`;
+      }
+      if (sym === 'O') {
+        return `<svg class="w-12 h-12 sm:w-14 sm:h-14 symbol-pop" viewBox="0 0 64 64" fill="none">
+          <circle cx="32" cy="32" r="18" stroke="#0284A8" stroke-width="7.5"/>
+        </svg>`;
+      }
+      return '';
+    }
+
+    function updateRoleButtons() {
+      if (human === 'X') {
+        btnChooseX.className = 'py-2 px-3 rounded-lg font-bold text-sm border-2 border-[#D92659] bg-rose-50 text-[#0F1E3A] transition flex items-center justify-center gap-1.5';
+        btnChooseO.className = 'py-2 px-3 rounded-lg font-bold text-sm border-2 border-slate-200 bg-white text-slate-600 hover:border-slate-300 transition flex items-center justify-center gap-1.5';
+      } else {
+        btnChooseO.className = 'py-2 px-3 rounded-lg font-bold text-sm border-2 border-[#0284A8] bg-sky-50 text-[#0F1E3A] transition flex items-center justify-center gap-1.5';
+        btnChooseX.className = 'py-2 px-3 rounded-lg font-bold text-sm border-2 border-slate-200 bg-white text-slate-600 hover:border-slate-300 transition flex items-center justify-center gap-1.5';
+      }
+    }
+
+    function setStatus(text, tone = 'neutral') {
+      const styles = {
+        neutral: 'bg-slate-100 border-slate-200 text-[#0F1E3A]',
+        ai: 'bg-sky-50 border-sky-200 text-[#0284A8]',
+        draw: 'bg-amber-50 border-amber-300 text-amber-900',
+        win: 'bg-emerald-50 border-emerald-300 text-emerald-800',
+        lose: 'bg-rose-50 border-rose-200 text-[#D92659]',
+      };
+      statusBanner.className = `w-full py-2.5 px-4 rounded-xl border text-center text-sm font-bold transition ${styles[tone] || styles.neutral}`;
+      statusBanner.textContent = text;
+    }
+
+    function renderBoard() {
+      boardGrid.innerHTML = '';
+      const preview = (showScores && !gameEnded && turn === human) ? computeHumanPreviewScores() : {};
+
+      for (let i = 0; i < 9; i++) {
+        const val = board[i];
+        const isWinCell = winningLine && winningLine.includes(i);
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.disabled = gameEnded || val !== '-' || turn !== human;
+        btn.className = `cell-btn relative rounded-xl border-2 flex items-center justify-center bg-slate-50/70 border-slate-200 ${isWinCell ? 'cell-win' : ''} ${btn.disabled ? 'cursor-default' : 'cursor-pointer bg-white'}`;
+
+        // Cell index badge (0..8)
+        const idxBadge = document.createElement('span');
+        idxBadge.className = 'absolute top-1.5 left-2 font-mono-code text-[10px] font-bold text-slate-400 select-none';
+        idxBadge.textContent = String(i);
+        btn.appendChild(idxBadge);
+
+        if (val !== '-') {
+          const wrap = document.createElement('div');
+          wrap.innerHTML = symbolSVG(val);
+          btn.appendChild(wrap);
+        } else if (showScores && preview[i] !== undefined) {
+          const sc = preview[i];
+          const scLabel = sc > 0 ? '+1' : String(sc);
+          const scBadge = document.createElement('span');
+          const scColor = sc === 1 ? 'text-[#D92659] bg-rose-50 border-rose-200'
+            : sc === -1 ? 'text-[#0284A8] bg-sky-50 border-sky-200'
+            : 'text-slate-600 bg-slate-100 border-slate-200';
+          scBadge.className = `font-mono-code text-xs font-extrabold px-2 py-0.5 rounded-md border ${scColor}`;
+          scBadge.textContent = scLabel;
+          btn.appendChild(scBadge);
+        }
+
+        btn.addEventListener('click', () => handleHumanMove(i));
+        boardGrid.appendChild(btn);
+      }
+
+      scoreHumanEl.textContent = String(scoreboard.human);
+      scoreDrawEl.textContent = String(scoreboard.draw);
+      scoreAIEl.textContent = String(scoreboard.ai);
+    }
+
+    function finishGame(result) {
+      gameEnded = true;
+      if (result === 'human') {
+        scoreboard.human++;
+        winningLine = getWinningLine(human);
+        setStatus('You win!', 'win');
+        playTone(660, 0.16, 'triangle', 0.1);
+      } else if (result === 'ai') {
+        scoreboard.ai++;
+        winningLine = getWinningLine(ai);
+        setStatus('AI wins! DFS found a forced victory.', 'lose');
+        playTone(220, 0.22, 'sawtooth', 0.06);
+      } else {
+        scoreboard.draw++;
+        setStatus("It's a Draw! Best possible result against DFS.", 'draw');
+        playTone(440, 0.14, 'triangle', 0.08);
+      }
+      renderBoard();
+    }
+
+    function handleHumanMove(index) {
+      if (gameEnded || board[index] !== '-' || turn !== human) return;
+      board[index] = human;
+      playTone(520, 0.07, 'sine', 0.07);
+
+      if (checkWinner(human)) {
+        finishGame('human');
+        return;
+      }
+      if (isDraw()) {
+        finishGame('draw');
+        return;
+      }
+
+      turn = ai;
+      setStatus(`AI (${ai}) is exploring game tree...`, 'ai');
+      renderBoard();
+
+      setTimeout(runAITurn, 180);
+    }
+
+    function runAITurn() {
+      if (gameEnded || turn !== ai) return;
+      const result = bestMove(ai);
+      const { move, bestScore, nodes } = result;
+
+      if (move === null) {
+        finishGame('draw');
+        return;
+      }
+
+      board[move] = ai;
+      const row = Math.floor(move / 3);
+      const col = move % 3;
+
+      statNodes.textContent = nodes.toLocaleString();
+      statScore.textContent = bestScore > 0 ? '+1' : String(bestScore);
+      statMove.textContent = `Cell ${move}  (row ${row}, col ${col})`;
+      playTone(360, 0.08, 'sine', 0.07);
+
+      if (checkWinner(ai)) {
+        finishGame('ai');
+        return;
+      }
+      if (isDraw()) {
+        finishGame('draw');
+        return;
+      }
+
+      turn = human;
+      setStatus(`Your turn — Tap any cell to play ${human}`, 'neutral');
+      renderBoard();
+    }
+
+    function resetGame() {
+      board = Array(9).fill('-');
+      turn = 'X';
+      gameEnded = false;
+      winningLine = null;
+      statNodes.textContent = '0';
+      statScore.textContent = '—';
+      statMove.textContent = 'Waiting for first move...';
+      updateRoleButtons();
+
+      if (ai === 'X') {
+        setStatus('AI (X) goes first...', 'ai');
+        renderBoard();
+        setTimeout(runAITurn, 220);
+      } else {
+        setStatus(`Your turn — Tap any cell to play ${human}`, 'neutral');
+        renderBoard();
+      }
+    }
+
+    // Event Listeners
+    btnChooseX.addEventListener('click', () => {
+      human = 'X';
+      ai = 'O';
+      resetGame();
+    });
+
+    btnChooseO.addEventListener('click', () => {
+      human = 'O';
+      ai = 'X';
+      resetGame();
+    });
+
+    document.getElementById('btnReset').addEventListener('click', resetGame);
+
+    toggleScores.addEventListener('change', (e) => {
+      showScores = e.target.checked;
+      renderBoard();
+    });
+
+    document.getElementById('btnSound').addEventListener('click', () => {
+      soundEnabled = !soundEnabled;
+      document.getElementById('soundIcon').textContent = soundEnabled ? '🔊' : '🔇';
+      document.getElementById('soundLabel').textContent = soundEnabled ? 'Sound' : 'Muted';
+    });
+
+    // =========================================================
+    // 4. POSTER QR CODE GENERATOR MODAL (High-Res PNG Download)
+    // =========================================================
+    const qrModal = document.getElementById('qrModal');
+    const qrUrlInput = document.getElementById('qrUrlInput');
+    const qrCanvas = document.getElementById('qrCanvas');
+    const qrHint = document.getElementById('qrHint');
+
+    function drawQrToCanvas(canvas, text, sizePx = 240) {
+      const ctx = canvas.getContext('2d');
+      canvas.width = sizePx;
+      canvas.height = sizePx;
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fillRect(0, 0, sizePx, sizePx);
+
+      if (typeof window.qrcode !== 'function') {
+        ctx.fillStyle = '#0F1E3A';
+        ctx.font = 'bold 13px Inter, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('Connect to internet to render QR', sizePx / 2, sizePx / 2);
+        return false;
+      }
+
+      const qr = window.qrcode(0, 'M');
+      qr.addData(text || 'https://github.com');
+      qr.make();
+
+      const count = qr.getModuleCount();
+      const margin = Math.round(sizePx * 0.08);
+      const cellSize = (sizePx - margin * 2) / count;
+
+      for (let r = 0; r < count; r++) {
+        for (let c = 0; c < count; c++) {
+          if (qr.isDark(r, c)) {
+            ctx.fillStyle = '#0F1E3A';
+            ctx.fillRect(
+              Math.floor(margin + c * cellSize),
+              Math.floor(margin + r * cellSize),
+              Math.ceil(cellSize),
+              Math.ceil(cellSize)
+            );
+          }
+        }
+      }
+      return true;
+    }
+
+    function refreshQrPreview() {
+      const url = qrUrlInput.value.trim();
+      const target = url || 'https://example.github.io/tictactoe-dfs/';
+      drawQrToCanvas(qrCanvas, target, 240);
+      qrHint.textContent = url
+        ? 'Ready! Scan with your phone or click Download QR PNG.'
+        : 'Showing sample QR — paste your real GitHub Pages link above.';
+    }
+
+    document.getElementById('btnOpenQr').addEventListener('click', () => {
+      if (!qrUrlInput.value) {
+        const href = window.location.href || '';
+        if (href.startsWith('http://') || href.startsWith('https://')) {
+          qrUrlInput.value = href;
+        }
+      }
+      refreshQrPreview();
+      qrModal.classList.remove('hidden');
+      qrModal.classList.add('flex');
+    });
+
+    document.getElementById('btnCloseQr').addEventListener('click', () => {
+      qrModal.classList.add('hidden');
+      qrModal.classList.remove('flex');
+    });
+
+    qrModal.addEventListener('click', (e) => {
+      if (e.target === qrModal) {
+        qrModal.classList.add('hidden');
+        qrModal.classList.remove('flex');
+      }
+    });
+
+    qrUrlInput.addEventListener('input', refreshQrPreview);
+
+    document.getElementById('btnCopyUrl').addEventListener('click', () => {
+      const val = qrUrlInput.value.trim();
+      if (!val) {
+        qrHint.textContent = 'Enter a URL first to copy it.';
+        return;
+      }
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(val).then(() => {
+          qrHint.textContent = 'Link copied to clipboard!';
+        }).catch(() => fallbackCopy(val));
+      } else {
+        fallbackCopy(val);
+      }
+    });
+
+    function fallbackCopy(text) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand('copy'); qrHint.textContent = 'Link copied to clipboard!'; } catch (e) {}
+      document.body.removeChild(ta);
+    }
+
+    document.getElementById('btnDownloadQr').addEventListener('click', () => {
+      const target = qrUrlInput.value.trim() || 'https://example.github.io/tictactoe-dfs/';
+      const exportCanvas = document.createElement('canvas');
+      drawQrToCanvas(exportCanvas, target, 600);
+      const link = document.createElement('a');
+      link.download = 'TicTacToe_DFS_QR.png';
+      link.href = exportCanvas.toDataURL('image/png');
+      link.click();
+      qrHint.textContent = 'Downloaded high-res 600×600 PNG! Drop it into Word.';
+    });
+
+    // Init
+    window.addEventListener('load', resetGame);
+  </script>
+</body>
+</html>
